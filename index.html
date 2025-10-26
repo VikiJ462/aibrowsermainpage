@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ask Qwen2.5 or type a URL</title>
+<style>
+  body {
+    background: #f6f8fa;
+    color: #222;
+    font-family: "Inter", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+  }
+  h1 {
+    font-size: 2rem;
+    margin-bottom: 20px;
+  }
+  input {
+    width: 500px;
+    max-width: 90%;
+    padding: 14px;
+    font-size: 1.2rem;
+    border: 2px solid #ccc;
+    border-radius: 12px;
+    outline: none;
+    transition: 0.2s;
+  }
+  input:focus {
+    border-color: #4285f4;
+    box-shadow: 0 0 8px #4285f4;
+  }
+  #response {
+    margin-top: 30px;
+    width: 600px;
+    max-width: 90%;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    font-size: 1rem;
+    white-space: pre-wrap;
+  }
+  #loading {
+    display: none;
+    margin-top: 20px;
+    font-size: 1.1rem;
+    color: #555;
+  }
+</style>
+</head>
+<body>
+<h1>Ask Qwen2.5 or type a URL</h1>
+<input id="query" type="text" placeholder="Type something..." autofocus>
+<div id="loading">✨ Thinking...</div>
+<div id="response"></div>
+
+<script>
+const input = document.getElementById("query");
+const responseDiv = document.getElementById("response");
+const loading = document.getElementById("loading");
+
+// ✅ Simple website detector
+function isURL(text) {
+  const urlPattern = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?(\/.*)?$/i;
+  return urlPattern.test(text.trim());
+}
+
+// ✅ Call local Ollama
+async function askOllama(prompt) {
+  loading.style.display = "block";
+  responseDiv.textContent = "";
+
+  try {
+    const res = await fetch("http://localhost:11434/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "qwen2.5-coder:14b",
+        prompt: prompt,
+        max_tokens: 512
+      })
+    });
+
+    const data = await res.json();
+    loading.style.display = "none";
+
+    if (data?.completion) {
+      responseDiv.textContent = data.completion.trim();
+    } else {
+      responseDiv.textContent = "⚠️ No response or invalid data.";
+      console.error(data);
+    }
+  } catch (err) {
+    loading.style.display = "none";
+    responseDiv.textContent = "❌ Network or API error. Make sure Ollama is running!";
+    console.error(err);
+  }
+}
+
+input.addEventListener("keydown", async (e) => {
+  if (e.key === "Enter") {
+    const text = input.value.trim();
+    if (!text) return;
+
+    if (isURL(text)) {
+      const finalURL = text.startsWith("http") ? text : "https://" + text;
+      window.open(finalURL, "_blank");
+    } else {
+      await askOllama(text);
+    }
+  }
+});
+</script>
+</body>
+</html>
